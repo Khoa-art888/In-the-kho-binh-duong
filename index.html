@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>In thẻ kho Bình Dương</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+    @media print{
+        .no-print{ display:none !important; }
+        @page{ size:var(--print-orientation, landscape); margin:8mm; }
+        .item-container{ page-break-after:always; break-after:page; overflow:visible; }
+    }
+    .label-card { border: 3px solid #1e293b; border-radius: 16px; overflow: visible; background: white; }
+    .label-header{ background:#1e293b; color:white; padding:24px; }
+    .excluded-row{ opacity:.5; background:#f1f5f9; }
+</style>
+</head>
+<body class="bg-slate-100 p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <!-- Control Panel -->
+        <div class="no-print bg-white p-6 rounded-2xl shadow-sm mb-8 border border-slate-200">
+            <h1 class="text-xl font-bold mb-6 text-slate-800 flex items-center">
+                <i class="fa-solid fa-print mr-2 text-slate-400"></i> In Thẻ Kho BD
+            </h1>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <select id="warehouseSelect" onchange="refreshAll()" class="border rounded-xl p-3 bg-slate-50 outline-none focus:ring-2 focus:ring-slate-200">
+                    <option value="KHO A">KHO A</option><option value="KHO B">KHO B</option>
+                    <option value="KHO C">KHO C</option><option value="KHO D">KHO D</option>
+                    <option value="KHO E">KHO E</option><option value="KHO F">KHO F</option>
+                    <option value="KHO G">KHO G</option>
+                </select>
+
+                <select id="formSelect" onchange="refreshAll()" class="border rounded-xl p-3 bg-slate-50 outline-none focus:ring-2 focus:ring-slate-200">
+                    <option value="SMBD100">SMBD100</option>
+                    <option value="PDBD990">PDBD990</option>
+                </select>
+
+                <label class="flex items-center justify-center border rounded-xl p-3 bg-blue-50 text-blue-700 cursor-pointer hover:bg-blue-100 transition">
+                    <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Import Excel
+                    <input type="file" id="excelFile" accept=".xlsx" class="hidden">
+                </label>
+
+                <select id="orientationSelect" class="border rounded-xl p-3 bg-slate-50 outline-none focus:ring-2 focus:ring-slate-200">
+                    <option value="landscape">Ngang</option><option value="portrait">Dọc</option>
+                </select>
+
+                <div class="flex gap-2">
+                    <button onclick="printAction()" class="flex-1 h-12 bg-slate-800 text-white rounded-xl hover:bg-black transition"><i class="fa-solid fa-print"></i></button>
+	<button onclick="hideAllRows()" class="flex-1 h-12 bg-amber-500 text-white rounded-xl hover:bg-amber-600 transition"><i class="fa-solid fa-eye-slash"></i></button>
+	<button onclick="showAllRows()" class="flex-1 h-12 bg-green-500 text-white rounded-xl hover:bg-green-600 transition"><i class="fa-solid fa-eye"></i></button>
+                    <button onclick="clearAllData()" class="flex-1 h-12 bg-red-500 text-white rounded-xl hover:bg-red-600 transition"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Editor -->
+        <div class="no-print bg-white p-6 rounded-2xl shadow-sm mb-8 border border-slate-200">
+            <h2 class="text-lg font-bold mb-4 text-slate-700">Danh sách dữ liệu</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead><tr class="text-slate-400 border-b">
+                        <th class="p-3">Line</th><th class="p-3">Model</th><th class="p-3">Qty</th><th class="p-3 text-center">Action</th>
+                    </tr></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="content" class="print-area"></div>
+    </div>
+
+    <script>
+        let appData = [];
+
+        function refreshAll() { renderTable(); renderPrintArea(); }
+        
+        function updateData(index, field, value) {
+            appData[index][field] = value;
+            renderPrintArea(); 
+        }
+
+        function toggleExclude(index) {
+            appData[index].exclude = !appData[index].exclude;
+            refreshAll();
+        }
+function hideAllRows() {
+    appData.forEach(row => row.exclude = true);
+    refreshAll();
+}
+
+function showAllRows() {
+    appData.forEach(row => row.exclude = false);
+    refreshAll();
+}
+
+        function deleteRow(index) {
+            appData.splice(index, 1);
+            refreshAll();
+        }
+
+        function printAction() { 
+            document.documentElement.style.setProperty('--print-orientation', document.getElementById('orientationSelect').value); 
+            window.print(); 
+        }
+
+        function clearAllData() { appData = []; refreshAll(); }
+
+        document.getElementById('excelFile').addEventListener('change', function(e) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const wb = XLSX.read(new Uint8Array(e.target.result), {type: 'array'});
+                appData = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]).map(row => ({...row, exclude: false}));
+                refreshAll();
+            };
+            reader.readAsArrayBuffer(e.target.files[0]);
+        });
+
+        function renderTable() {
+            const tbody = document.getElementById("tableBody");
+            const warehouse = document.getElementById("warehouseSelect").value;
+            const warehouseChar = warehouse.split(" ")[1];
+            const displayData = appData.filter(row => String(row.Line || "").toUpperCase().startsWith(warehouseChar));
+
+            tbody.innerHTML = displayData.map(row => {
+                const index = appData.indexOf(row);
+                return `
+                    <tr class="border-b ${row.exclude ? 'excluded-row' : ''}">
+                        <td class="p-2"><input class="w-full border rounded p-1" value="${row.Line}" oninput="updateData(${index},'Line',this.value)"></td>
+                        <td class="p-2"><input class="w-full border rounded p-1" value="${row.Model}" oninput="updateData(${index},'Model',this.value)"></td>
+                        <td class="p-2"><input class="w-full border rounded p-1" value="${row.Qty}" oninput="updateData(${index},'Qty',this.value)"></td>
+                        <td class="p-2 text-center">
+                            <button onclick="toggleExclude(${index})" class="${row.exclude ? 'text-gray-400' : 'text-amber-500'} hover:text-amber-700 mr-3"><i class="fa-solid ${row.exclude ? 'fa-eye' : 'fa-eye-slash'}"></i></button>
+                            <button onclick="deleteRow(${index})" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-trash-can"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function renderPrintArea() {
+            const container = document.getElementById('content');
+            const warehouse = document.getElementById('warehouseSelect').value;
+            const warehouseChar = warehouse.split(' ')[1];
+            const formType = document.getElementById('formSelect').value;
+            container.innerHTML = '';
+
+            const activeData = appData.filter(item => !item.exclude && String(item.Line).toUpperCase().startsWith(warehouseChar));
+            const grouped = activeData.reduce((acc, curr) => {
+                if (!acc[curr.Line]) acc[curr.Line] = [];
+                acc[curr.Line].push({ model: curr.Model, qty: Number(curr.Qty) || 0 });
+                return acc;
+            }, {});
+
+            // Xác định số dòng tối đa dựa trên loại form
+            const maxRows = (formType === "SMBD100") ? 7 : 12;
+
+            Object.keys(grouped).sort().forEach((line, index) => {
+                const items = grouped[line];
+                const totalQty = items.reduce((sum, item) => sum + item.qty, 0);
+
+                for (let p = 0; p < items.length; p += maxRows) {
+                    const pageItems = items.slice(p, p + maxRows);
+                    const isLastPage = (p + maxRows >= items.length);
+                    const div = document.createElement('div');
+                    div.className = 'item-container label-card mb-10';
+                    
+                    div.innerHTML = formType === "SMBD100" ? `
+                        <div class="label-header flex justify-between items-center">
+                            <div><h2 class="text-6xl font-black uppercase tracking-tight text-white">SMBD100</h2><p class="text-5xl font-bold mt-3 opacity-90"><i class="fa-solid fa-warehouse mr-3"></i>${warehouse}</p></div>
+                            <div class="flex items-center gap-6 bg-white p-3 rounded-xl"><div id="qr-${index}-${p}"></div><div class="text-slate-900 text-right pr-2"><p class="text-xl font-bold uppercase tracking-widest text-slate-500"><i class="fa-solid fa-road mr-2"></i>LINE</p><p class="text-6xl font-black">${line}</p></div></div>
+                        </div>
+                        <div class="p-8"><table class="w-full"><thead><tr class="text-slate-500 text-2xl font-bold uppercase border-b-2 border-slate-200"><th class="py-5 text-left"><i class="fa-solid fa-cube mr-2"></i>MODEL NAME</th><th class="py-5 text-right"><i class="fa-solid fa-boxes-stacked mr-2"></i>QUANTITY</th></tr></thead><tbody>${pageItems.map(i=>`<tr><td class="py-5 text-4xl font-bold text-slate-800">${i.model}</td><td class="py-5 text-4xl font-black text-blue-700 text-right">${i.qty}</td></tr>`).join("")}${isLastPage?`<tr class="border-t-4 border-slate-800 bg-slate-50"><td class="py-5 text-4xl font-black text-slate-900 pl-2">TỔNG</td><td class="py-5 text-5xl font-black text-blue-900 text-right pr-2">${totalQty}</td></tr>`:""}</tbody></table></div>
+                    ` : `
+                        <div class="label-header flex justify-between items-center">
+                            <div><h2 class="text-6xl font-black uppercase text-white">PDBD990</h2><p class="text-5xl font-bold mt-2 opacity-90"><i class="fa-solid fa-warehouse mr-2"></i>${warehouse}</p></div>
+                            <div class="flex items-center gap-4 bg-white rounded-lg p-3"><div id="qr-${index}-${p}"></div><div class="text-right text-slate-900"><div class="text-lg font-bold"><i class="fa-solid fa-road mr-2"></i>LINE</div><div class="text-5xl font-black">${line}</div></div></div>
+                        </div>
+                        <div class="p-5"><table class="w-full"><thead><tr class="border-b-2 border-slate-300 text-slate-600"><th class="py-2 text-left text-xl font-bold"><i class="fa-solid fa-cube mr-2"></i>MODEL</th><th class="py-2 text-right text-xl font-bold"><i class="fa-solid fa-boxes-stacked mr-2"></i>QTY</th></tr></thead><tbody>${pageItems.map(i=>`<tr class="border-b border-slate-200"><td class="py-2 text-2xl font-bold text-slate-800">${i.model}</td><td class="py-2 text-2xl font-black text-right text-blue-700">${i.qty}</td></tr>`).join("")}${isLastPage?`<tr class="border-t-4 border-slate-800 bg-slate-50"><td class="py-3 text-3xl font-black pl-2">TOTAL</td><td class="py-3 text-4xl font-black text-blue-900 text-right pr-2">${totalQty}</td></tr>`:""}</tbody></table></div>
+                    `;
+                    container.appendChild(div);
+                    new QRCode(document.getElementById(`qr-${index}-${p}`), { text: line, width: 110, height: 110 });
+                } 
+            });
+        }
+    </script>
+</body>
+</html>
