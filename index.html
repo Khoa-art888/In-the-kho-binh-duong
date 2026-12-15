@@ -19,6 +19,11 @@
     .label-card { border: 3px solid #1e293b; border-radius: 16px; overflow: visible; background: white; transform-origin: top left; }
     .label-header{ background:#1e293b; color:white; padding:24px; }
     .excluded-row{ opacity:.5; background:#f1f5f9; }
+    /* PDBD900: cỡ chữ bảng tự co/giãn theo số dòng (đơn vị em) */
+    .fit-body th{ font-size:.8em; }
+    .fit-body td, .fit-body .fit-row td{ padding:.22em 0; }
+    .fit-body tr.fit-total td{ padding:.3em 0; }
+
 </style>
 </head>
 <body class="bg-slate-100 p-8">
@@ -39,7 +44,7 @@
 
                 <select id="formSelect" onchange="refreshAll()" class="border rounded-xl p-3 bg-slate-50 outline-none focus:ring-2 focus:ring-slate-200">
                     <option value="SMBD100">SMBD100</option>
-                    <option value="PDBD990">PDBD990</option>
+                    <option value="PDBD900">PDBD900</option>
                     <option value="MPBD900">MPBD900</option>
                     <option value="EC-BD100">EC-BD100</option>
                 </select>
@@ -163,7 +168,7 @@ function showAllRows() {
 
             
             // Mỗi Line nằm trọn 1 trang; chữ sẽ tự thu nhỏ (fitAll). Chỉ tách trang khi vượt quá 30 dòng.
-            const maxRows = 30;
+            const maxRows = Infinity;   // mọi mẫu: mỗi Line luôn gọn trong 1 trang
 
             Object.keys(grouped).sort().forEach((line, index) => {
                 const items = grouped[line];
@@ -176,26 +181,19 @@ function showAllRows() {
                     div.className = 'label-card';
                     const wrap = document.createElement('div');
                     wrap.className = 'item-container card-wrap mb-10';
+                    wrap.dataset.fill = '1';
                     wrap.appendChild(div);
                     
-                    div.innerHTML = formType === "SMBD100" ? `
-                        <div class="label-header flex justify-between items-center">
-                            <div><h2 class="text-6xl font-black uppercase tracking-tight text-white">SMBD100</h2><p class="text-5xl font-bold mt-3 opacity-90"><i class="fa-solid fa-warehouse mr-3"></i>${warehouse}</p></div>
-                            <div class="flex items-center gap-6 bg-white p-3 rounded-xl"><div id="qr-${index}-${p}"></div><div class="text-slate-900 text-right pr-2"><p class="text-xl font-bold uppercase tracking-widest text-slate-500"><i class="fa-solid fa-road mr-2"></i>LINE</p><p class="text-6xl font-black">${line}</p></div></div>
-                        </div>
-                        <div class="p-8"><table class="w-full"><thead><tr class="text-slate-500 text-2xl font-bold uppercase border-b-2 border-slate-200"><th class="py-5 text-left"><i class="fa-solid fa-cube mr-2"></i>MODEL NAME</th><th class="py-5 text-right"><i class="fa-solid fa-boxes-stacked mr-2"></i>QUANTITY</th></tr></thead><tbody>${pageItems.map(i=>`<tr><td class="py-5 text-4xl font-bold text-slate-800">${i.model}</td><td class="py-5 text-4xl font-black text-blue-700 text-right">${i.qty}</td></tr>`).join("")}${isLastPage?`<tr class="border-t-4 border-slate-800 bg-slate-50"><td class="py-5 text-4xl font-black text-slate-900 pl-2">TỔNG</td><td class="py-5 text-5xl font-black text-blue-900 text-right pr-2">${totalQty}</td></tr>`:""}</tbody></table></div>
-                    ` : formType === "PDBD990" ? `
-                        <div class="label-header flex justify-between items-center">
-                            <div><h2 class="text-6xl font-black uppercase text-white">PDBD990</h2><p class="text-5xl font-bold mt-2 opacity-90"><i class="fa-solid fa-warehouse mr-2"></i>${warehouse}</p></div>
-                            <div class="flex items-center gap-4 bg-white rounded-lg p-3"><div id="qr-${index}-${p}"></div><div class="text-right text-slate-900"><div class="text-lg font-bold"><i class="fa-solid fa-road mr-2"></i>LINE</div><div class="text-5xl font-black">${line}</div></div></div>
-                        </div>
-                        <div class="p-5"><table class="w-full"><thead><tr class="border-b-2 border-slate-300 text-slate-600"><th class="py-2 text-left text-xl font-bold"><i class="fa-solid fa-cube mr-2"></i>MODEL</th><th class="py-2 text-right text-xl font-bold"><i class="fa-solid fa-boxes-stacked mr-2"></i>QTY</th></tr></thead><tbody>${pageItems.map(i=>`<tr class="border-b border-slate-200"><td class="py-2 text-2xl font-bold text-slate-800">${i.model}</td><td class="py-2 text-2xl font-black text-right text-blue-700">${i.qty}</td></tr>`).join("")}${isLastPage?`<tr class="border-t-4 border-slate-800 bg-slate-50"><td class="py-3 text-3xl font-black pl-2">TOTAL</td><td class="py-3 text-4xl font-black text-blue-900 text-right pr-2">${totalQty}</td></tr>`:""}</tbody></table></div>
-                    ` : `
+                    const isSM = (formType === "SMBD100");
+                    const totalLabel = isSM ? "TỔNG" : "TOTAL";
+                    const colModel = isSM ? "MODEL NAME" : "MODEL";
+                    const colQty = isSM ? "QUANTITY" : "QTY";
+                    div.innerHTML = `
                         <div class="label-header flex justify-between items-center">
                             <div><h2 class="text-6xl font-black uppercase text-white">${formType}</h2><p class="text-5xl font-bold mt-2 opacity-90"><i class="fa-solid fa-warehouse mr-2"></i>${warehouse}</p></div>
                             <div class="flex items-center gap-4 bg-white rounded-lg p-3"><div id="qr-${index}-${p}"></div><div class="text-right text-slate-900"><div class="text-lg font-bold"><i class="fa-solid fa-road mr-2"></i>LINE</div><div class="text-5xl font-black">${line}</div></div></div>
                         </div>
-                        <div class="p-5"><table class="w-full"><thead><tr class="border-b-2 border-slate-300 text-slate-600"><th class="py-2 text-left text-xl font-bold"><i class="fa-solid fa-cube mr-2"></i>MODEL</th><th class="py-2 text-right text-xl font-bold"><i class="fa-solid fa-boxes-stacked mr-2"></i>QTY</th></tr></thead><tbody>${pageItems.map(i=>`<tr class="border-b border-slate-200"><td class="py-2 text-2xl font-bold text-slate-800">${i.model}</td><td class="py-2 text-2xl font-black text-right text-blue-700">${i.qty}</td></tr>`).join("")}${isLastPage?`<tr class="border-t-4 border-slate-800 bg-slate-50"><td class="py-3 text-3xl font-black pl-2">TOTAL</td><td class="py-3 text-4xl font-black text-blue-900 text-right pr-2">${totalQty}</td></tr>`:""}</tbody></table></div>
+                        <div class="p-5"><div class="fit-body" style="font-size:24px"><table class="w-full"><thead><tr class="border-b-2 border-slate-300 text-slate-600"><th class="text-left font-bold"><i class="fa-solid fa-cube mr-2"></i>${colModel}</th><th class="text-right font-bold"><i class="fa-solid fa-boxes-stacked mr-2"></i>${colQty}</th></tr></thead><tbody>${pageItems.map(i=>`<tr class="border-b border-slate-200 fit-row"><td class="font-bold text-slate-800" style="font-size:1em;word-break:break-word">${i.model}</td><td class="font-black text-right text-blue-700" style="font-size:1em">${i.qty}</td></tr>`).join("")}${isLastPage?`<tr class="border-t-4 border-slate-800 bg-slate-50 fit-total"><td class="font-black pl-2" style="font-size:1.25em">${totalLabel}</td><td class="font-black text-blue-900 text-right pr-2" style="font-size:1.4em">${totalQty}</td></tr>`:""}</tbody></table></div></div>
                     `;
                     container.appendChild(wrap);
                     new QRCode(document.getElementById(`qr-${index}-${p}`), { text: line, width: 110, height: 110 });
@@ -229,6 +227,18 @@ function showAllRows() {
             content.querySelectorAll('.card-wrap').forEach(wrap => {
                 const card = wrap.firstElementChild;
                 let s = BASE, h = 0;
+                const fitBody = wrap.dataset.fill ? card.querySelector('.fit-body') : null;
+                if (fitBody) {
+                    card.style.width = (W / s) + 'px';
+                    card.style.transform = 'scale(' + s + ')';
+                    let lo = 8, hi = 160;                       // cỡ chữ bảng (px) trước khi scale
+                    for (let i = 0; i < 16; i++) {
+                        const mid = (lo + hi) / 2;
+                        fitBody.style.fontSize = mid + 'px';
+                        if (card.offsetHeight * s <= availH) lo = mid; else hi = mid;
+                    }
+                    fitBody.style.fontSize = lo + 'px';
+                }
                 for (let i = 0; i < 12; i++) {
                     card.style.width = (W / s) + 'px';
                     card.style.transform = 'scale(' + s + ')';
